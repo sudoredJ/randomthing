@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Primal World Beliefs & Values Explorer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-deep: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-elevated: #1a1a24;
+            --accent-cyan: #00d4ff;
+            --accent-magenta: #ff00aa;
+            --accent-yellow: #ffe66d;
+            --accent-green: #7bed9f;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8888aa;
+            --text-muted: #555566;
+            --border: #2a2a3a;
+            --gradient-1: linear-gradient(135deg, #00d4ff 0%, #ff00aa 100%);
+            --gradient-2: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Grain overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            padding: 4rem 2rem;
+            position: relative;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.1) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 800;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* JSON Input Section */
+        .json-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .json-section h2 {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: var(--accent-cyan);
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            background: var(--bg-deep);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.8rem;
+            padding: 1rem;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        .btn {
+            background: var(--gradient-1);
+            border: none;
+            padding: 0.8rem 2rem;
+            border-radius: 8px;
+            color: var(--bg-deep);
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 1rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.1);
+        }
+
+        /* Person Selector */
+        .selector-section {
+            display: none;
+            margin-bottom: 2rem;
+        }
+
+        .selector-section.active {
+            display: block;
+        }
+
+        .selector-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .person-btn {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .person-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--gradient-1);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .person-btn:hover {
+            border-color: var(--accent-cyan);
+            transform: translateY(-2px);
+        }
+
+        .person-btn.active {
+            border-color: var(--accent-cyan);
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2) 0%, rgba(255, 0, 170, 0.2) 100%);
+        }
+
+        .person-btn span {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Stats Dashboard */
+        .dashboard {
+            display: none;
+        }
+
+        .dashboard.active {
+            display: block;
+        }
+
+        .profile-header {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .profile-name {
+            font-family: 'Syne', sans-serif;
+            font-size: 3rem;
+            font-weight: 800;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .profile-summary {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .profile-summary p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Grid Layout */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--gradient-1);
+        }
+
+        .card h3 {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        /* Trait Bars */
+        .trait-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .trait-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .trait-label {
+            width: 140px;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            flex-shrink: 0;
+        }
+
+        .trait-bar-container {
+            flex: 1;
+            height: 24px;
+            background: var(--bg-deep);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .trait-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+        }
+
+        .trait-bar.high {
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-green));
+        }
+
+        .trait-bar.mid {
+            background: linear-gradient(90deg, var(--accent-yellow), #ffa502);
+        }
+
+        .trait-bar.low {
+            background: linear-gradient(90deg, var(--accent-magenta), #ff6b6b);
+        }
+
+        .trait-value {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--bg-deep);
+        }
+
+        .trait-value.outside {
+            right: -35px;
+            color: var(--text-secondary);
+        }
+
+        /* Comparison Section */
+        .comparison-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .comparison-section h3 {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.3rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .similarity-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .similarity-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--bg-elevated);
+            border-radius: 12px;
+            transition: transform 0.2s;
+        }
+
+        .similarity-item:hover {
+            transform: translateX(8px);
+        }
+
+        .similarity-rank {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--gradient-1);
+            border-radius: 50%;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--bg-deep);
+        }
+
+        .similarity-rank.gold {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+        }
+
+        .similarity-rank.silver {
+            background: linear-gradient(135deg, #c0c0c0, #a0a0a0);
+        }
+
+        .similarity-rank.bronze {
+            background: linear-gradient(135deg, #cd7f32, #a05a2c);
+        }
+
+        .similarity-name {
+            flex: 1;
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .similarity-score {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .similarity-bar {
+            width: 100px;
+            height: 8px;
+            background: var(--bg-deep);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .similarity-bar-fill {
+            height: 100%;
+            background: var(--gradient-1);
+            border-radius: 4px;
+            transition: width 0.5s;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 350px;
+            width: 100%;
+        }
+
+        /* Higher Order Values */
+        .higher-order-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .ho-item {
+            background: var(--bg-elevated);
+            padding: 1.2rem;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .ho-value {
+            font-family: 'Syne', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .ho-label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-top: 0.3rem;
+        }
+
+        .ho-item.low .ho-value {
+            background: linear-gradient(135deg, var(--accent-magenta), #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Extreme Traits */
+        .extremes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .extreme-col h4 {
+            font-family: 'Syne', sans-serif;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .extreme-col h4 .icon {
+            font-size: 1.2rem;
+        }
+
+        .extreme-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .extreme-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0.8rem;
+            background: var(--bg-elevated);
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+
+        .extreme-item .name {
+            color: var(--text-secondary);
+        }
+
+        .extreme-item .value {
+            font-weight: 700;
+        }
+
+        .extreme-item .value.high {
+            color: var(--accent-cyan);
+        }
+
+        .extreme-item .value.low {
+            color: var(--accent-magenta);
+        }
+
+        /* Compare Dropdown */
+        .compare-section {
+            margin-top: 2rem;
+        }
+
+        .compare-select {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.8rem 1rem;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin-right: 1rem;
+        }
+
+        .compare-select:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        /* All Pairings */
+        .pairings-section {
+            margin-top: 3rem;
+        }
+
+        .pairings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
+        }
+
+        .pairing-item {
+            background: var(--bg-elevated);
+            padding: 1rem;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .pairing-names {
+            font-size: 0.85rem;
+        }
+
+        .pairing-distance {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .extremes {
+                grid-template-columns: 1fr;
+            }
+
+            .profile-header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .higher-order-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-in {
+            animation: fadeInUp 0.5s ease forwards;
+        }
+
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .delay-3 { animation-delay: 0.3s; }
+        .delay-4 { animation-delay: 0.4s; }
+
+        /* Hidden initially */
+        .animate-in {
+            opacity: 0;
+        }
+
+        /* Instructions */
+        .instructions {
+            background: var(--bg-elevated);
+            border-left: 3px solid var(--accent-cyan);
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .instructions code {
+            background: var(--bg-deep);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+
+        .tab {
+            background: transparent;
+            border: none;
+            padding: 0.5rem 1rem;
+            color: var(--text-secondary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: color 0.2s;
+            position: relative;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            color: var(--accent-cyan);
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -0.5rem;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--accent-cyan);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Philosophy note */
+        .philosophy-note {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.05) 0%, rgba(255, 0, 170, 0.05) 100%);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-top: 2rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .philosophy-note strong {
+            color: var(--accent-cyan);
+            font-style: normal;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Primal World Beliefs & Values</h1>
+            <p class="subtitle">Explore personality survey results. Compare worldviews and values across your friend group. Who sees the universe like you do?</p>
+        </header>
+
+        <!-- JSON Input -->
+        <section class="json-section" id="jsonSection">
+            <h2>// LOAD YOUR DATA</h2>
+            <div class="instructions">
+                Paste your group's JSON data below. Format: <code>{"person_key": {"name": "Display Name", "worldview": {...}, "values": {...}}, ...}</code>
+                <br><br>
+                Get your scores at <a href="https://www.yourmorals.org" target="_blank" style="color: var(--accent-cyan);">yourmorals.org</a> or <a href="https://midjourney.com/tasks" target="_blank" style="color: var(--accent-cyan);">midjourney.com/tasks</a>
+            </div>
+            <textarea id="jsonInput" placeholder='{"you": {"name": "Your Name", "worldview": {"good": 52, "abundant": 99, ...}, "values": {"stimulation": 99, ...}}, "friend1": {...}}'></textarea>
+            <br>
+            <button class="btn" onclick="loadData()">Load Data</button>
+        </section>
+
+        <!-- Person Selector -->
+        <section class="selector-section" id="selectorSection">
+            <h2 style="font-family: 'Syne', sans-serif; margin-bottom: 1rem;">Select a Person</h2>
+            <div class="selector-grid" id="personSelector"></div>
+        </section>
+
+        <!-- Dashboard -->
+        <section class="dashboard" id="dashboard">
+            <!-- Profile Header -->
+            <div class="profile-header animate-in">
+                <div class="profile-name" id="profileName">-</div>
+                <div class="profile-summary">
+                    <p id="profileSummary">Select a person to see their personality profile.</p>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab active" data-tab="overview">Overview</button>
+                <button class="tab" data-tab="worldview">Worldview</button>
+                <button class="tab" data-tab="values">Values</button>
+                <button class="tab" data-tab="compare">Compare</button>
+                <button class="tab" data-tab="everyone">Everyone</button>
+            </div>
+
+            <!-- Overview Tab -->
+            <div class="tab-content active" id="tab-overview">
+                <div class="grid-2">
+                    <!-- Higher Order Values -->
+                    <div class="card animate-in delay-1">
+                        <h3>Higher-Order Values</h3>
+                        <div class="higher-order-grid" id="higherOrderValues"></div>
+                    </div>
+
+                    <!-- Similarity Ranking -->
+                    <div class="card animate-in delay-2">
+                        <h3>Most Similar People</h3>
+                        <div class="similarity-list" id="similarityList"></div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <!-- Extreme Traits -->
+                    <div class="card animate-in delay-3">
+                        <h3>Defining Traits</h3>
+                        <div class="extremes">
+                            <div class="extreme-col">
+                                <h4><span class="icon">↑</span> Highest Scores</h4>
+                                <div class="extreme-list" id="highestTraits"></div>
+                            </div>
+                            <div class="extreme-col">
+                                <h4><span class="icon">↓</span> Lowest Scores</h4>
+                                <div class="extreme-list" id="lowestTraits"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Radar Chart -->
+                    <div class="card animate-in delay-4">
+                        <h3>Key Values Profile</h3>
+                        <div class="chart-container">
+                            <canvas id="radarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Worldview Tab -->
+            <div class="tab-content" id="tab-worldview">
+                <div class="card">
+                    <h3>Worldview Beliefs (Primal World Beliefs)</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
+                        How do you perceive the fundamental nature of the world?
+                    </p>
+                    <div class="trait-list" id="worldviewTraits"></div>
+                </div>
+
+                <div class="philosophy-note">
+                    <strong>Note:</strong> The "alive vs mechanistic" spectrum conflates two different questions: 
+                    whether reality has experiential/phenomenal qualities (ontological aliveness), and whether 
+                    the universe has purposes or intentions (teleological aliveness). You can believe the clockwork 
+                    is numinous without believing it wants anything.
+                </div>
+            </div>
+
+            <!-- Values Tab -->
+            <div class="tab-content" id="tab-values">
+                <div class="card">
+                    <h3>Personal Values (Portrait Values Questionnaire)</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
+                        What motivates you? What do you care about?
+                    </p>
+                    <div class="trait-list" id="valuesTraits"></div>
+                </div>
+            </div>
+
+            <!-- Compare Tab -->
+            <div class="tab-content" id="tab-compare">
+                <div class="card">
+                    <h3>Compare With Someone</h3>
+                    <div style="margin-bottom: 1.5rem;">
+                        <select class="compare-select" id="compareSelect" onchange="updateComparison()">
+                            <option value="">Select a person to compare...</option>
+                        </select>
+                    </div>
+                    <div id="comparisonContent" style="display: none;">
+                        <div class="chart-container" style="height: 400px;">
+                            <canvas id="comparisonRadar"></canvas>
+                        </div>
+                        <div style="margin-top: 2rem;">
+                            <h4 style="font-family: 'Syne', sans-serif; margin-bottom: 1rem;">Key Differences</h4>
+                            <div class="trait-list" id="differencesList"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Everyone Tab -->
+            <div class="tab-content" id="tab-everyone">
+                <div class="card">
+                    <h3>All Pairwise Similarities</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
+                        Lower distance = more similar. Ranked from most to least similar pairs.
+                    </p>
+                    <div class="pairings-grid" id="pairingsGrid"></div>
+                </div>
+
+                <div class="card" style="margin-top: 2rem;">
+                    <h3>Group Radar Comparison</h3>
+                    <div class="chart-container" style="height: 450px;">
+                        <canvas id="groupRadar"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Global state
+        let peopleData = {};
+        let currentPerson = null;
+        let charts = {};
+
+        // Sample data - Full friend group with all available data
+        const sampleData = {
+            "you": {
+                "name": "You",
+                "worldview": {
+                    "good": 52, "enticing": 81, "safe": 36, "alive": 13, "abundant": 99,
+                    "changing": 99, "worth_exploring": 99, "interconnected": 90, "improvable": 95,
+                    "funny": 90, "interesting": 65, "beautiful": 55, "cooperative": 64,
+                    "meaningful": 26, "progressing": 56, "regenerative": 35, "hierarchical": 76,
+                    "just": 56, "understandable": 49, "stable": 48, "harmless": 33,
+                    "pleasurable": 16, "intentional": 32, "interactive": 21, "needs_me": 10, "acceptable": 4
+                },
+                "values": {
+                    "openness_to_change": 64, "self_transcendence": 41, "self_enhancement": 64,
+                    "conservation": 1, "stimulation": 99, "benevolence_dependability": 64,
+                    "self_direction_action": 60, "benevolence_caring": 48, "power_resources": 87,
+                    "universalism_nature": 54, "self_direction_thought": 26, "hedonism": 50,
+                    "achievement": 61, "humility": 54, "universalism_tolerance": 29,
+                    "security_personal": 7, "universalism_concern": 13, "power_dominance": 40,
+                    "face": 5, "tradition": 15, "security_societal": 1, "conformity_rules": 1,
+                    "conformity_interpersonal": 3
+                }
+            },
+            "matthew": {
+                "name": "Matthew",
+                "worldview": {
+                    "good": 27, "alive": 97, "enticing": 20, "safe": 17, "needs_me": 99,
+                    "interconnected": 90, "abundant": 76, "progressing": 95, "changing": 88,
+                    "funny": 79, "improvable": 60, "intentional": 89, "interactive": 91,
+                    "just": 85, "meaningful": 32, "beautiful": 18, "pleasurable": 27,
+                    "interesting": 12, "harmless": 33, "hierarchical": 61, "regenerative": 8,
+                    "worth_exploring": 1, "stable": 10, "understandable": 7, "acceptable": 23, "cooperative": 1
+                },
+                "values": {
+                    "openness_to_change": 64, "self_enhancement": 87, "self_transcendence": 2,
+                    "conservation": 1, "self_direction_thought": 99, "self_direction_action": 99,
+                    "achievement": 82, "security_societal": 53, "power_dominance": 89,
+                    "stimulation": 30, "hedonism": 18, "power_resources": 65,
+                    "universalism_concern": 13, "benevolence_caring": 7, "security_personal": 4,
+                    "tradition": 24, "universalism_tolerance": 8, "benevolence_dependability": 4,
+                    "universalism_nature": 1, "face": 1, "conformity_rules": 1,
+                    "conformity_interpersonal": 2, "humility": 1
+                }
+            },
+            "luka": {
+                "name": "Luka",
+                "worldview": {
+                    "good": 31, "enticing": 37, "alive": 91, "safe": 15, "interconnected": 99,
+                    "interactive": 99, "improvable": 87, "abundant": 49, "just": 90,
+                    "interesting": 39, "meaningful": 49, "understandable": 82, "worth_exploring": 34,
+                    "changing": 55, "intentional": 82, "hierarchical": 80, "funny": 30,
+                    "progressing": 56, "competitive": 77, "regenerative": 13, "harmless": 22,
+                    "pleasurable": 9, "stable": 16, "acceptable": 34
+                },
+                "values": {
+                    "self_enhancement": 87, "self_transcendence": 11, "openness_to_change": 15,
+                    "conservation": 1, "stimulation": 90, "achievement": 89, "security_societal": 31,
+                    "benevolence_caring": 25, "self_direction_action": 32, "power_resources": 87,
+                    "power_dominance": 83, "benevolence_dependability": 18, "face": 24,
+                    "universalism_nature": 24, "universalism_tolerance": 11, "universalism_concern": 13,
+                    "self_direction_thought": 1, "humility": 2, "hedonism": 3,
+                    "conformity_interpersonal": 13, "security_personal": 1, "conformity_rules": 1, "tradition": 3
+                }
+            },
+            "constantine": {
+                "name": "Constantine",
+                "worldview": {
+                    "good": 7, "alive": 80, "enticing": 4, "safe": 5, "abundant": 99,
+                    "funny": 99, "improvable": 99, "needs_me": 99, "regenerative": 98,
+                    "interconnected": 84, "progressing": 86, "hierarchical": 90, "intentional": 86,
+                    "worth_exploring": 11, "understandable": 49, "changing": 8, "stable": 39,
+                    "interactive": 35, "acceptable": 23, "interesting": 1, "beautiful": 1,
+                    "just": 2, "cooperative": 1, "harmless": 1, "meaningful": 1, "pleasurable": 1
+                },
+                "values": {
+                    "openness_to_change": 4, "self_transcendence": 4, "self_enhancement": 97,
+                    "conservation": 1, "security_societal": 99, "achievement": 90, "stimulation": 98,
+                    "power_dominance": 97, "self_direction_thought": 26, "self_direction_action": 32,
+                    "benevolence_dependability": 25, "power_resources": 87, "security_personal": 33,
+                    "benevolence_caring": 25, "hedonism": 18, "face": 24, "universalism_tolerance": 8,
+                    "humility": 2, "universalism_nature": 6, "universalism_concern": 1, "tradition": 3,
+                    "conformity_rules": 1, "conformity_interpersonal": 2
+                }
+            },
+            "spencer": {
+                "name": "Spencer",
+                "worldview": {
+                    "good": 18, "safe": 55, "alive": 69, "enticing": 1, "progressing": 99,
+                    "changing": 88, "improvable": 60, "interactive": 93, "cooperative": 64,
+                    "just": 85, "hierarchical": 84, "meaningful": 32, "regenerative": 48,
+                    "understandable": 67, "funny": 38, "needs_me": 50, "pleasurable": 27,
+                    "interconnected": 16, "intentional": 55, "interesting": 6, "stable": 39,
+                    "harmless": 22, "abundant": 2, "worth_exploring": 2, "acceptable": 15, "beautiful": 1
+                },
+                "values": {
+                    "openness_to_change": 80, "self_transcendence": 32, "conservation": 14,
+                    "self_enhancement": 44, "security_personal": 99, "universalism_concern": 99,
+                    "stimulation": 90, "hedonism": 83, "self_direction_action": 72,
+                    "universalism_tolerance": 73, "achievement": 82, "benevolence_dependability": 25,
+                    "self_direction_thought": 26, "conformity_rules": 43, "conformity_interpersonal": 69,
+                    "face": 47, "benevolence_caring": 19, "humility": 11, "power_resources": 38,
+                    "security_societal": 1, "universalism_nature": 4, "power_dominance": 13, "tradition": 3
+                }
+            },
+            "max": {
+                "name": "Max",
+                "worldview": {
+                    "good": 39, "safe": 67, "enticing": 10, "alive": 13, "worth_exploring": 73,
+                    "understandable": 93, "regenerative": 79, "changing": 64, "pleasurable": 66,
+                    "progressing": 79, "improvable": 51, "cooperative": 55, "stable": 83,
+                    "abundant": 18, "harmless": 59, "funny": 30, "needs_me": 44, "interesting": 9,
+                    "meaningful": 17, "beautiful": 6, "hierarchical": 61, "interconnected": 12,
+                    "just": 26, "acceptable": 65, "intentional": 16, "interactive": 3
+                },
+                "values": {
+                    "self_transcendence": 86, "openness_to_change": 38, "conservation": 14,
+                    "self_enhancement": 15, "universalism_concern": 99, "universalism_tolerance": 99,
+                    "benevolence_dependability": 99, "benevolence_caring": 61, "self_direction_thought": 67,
+                    "stimulation": 98, "conformity_interpersonal": 90, "self_direction_action": 32,
+                    "humility": 54, "universalism_nature": 54, "security_personal": 23, "face": 24,
+                    "conformity_rules": 15, "security_societal": 4, "power_resources": 38,
+                    "hedonism": 3, "achievement": 4, "tradition": 15, "power_dominance": 30
+                }
+            },
+            "celeste": {
+                "name": "Celeste",
+                "worldview": {
+                    "good": 95, "enticing": 97, "alive": 98, "safe": 69, "beautiful": 99,
+                    "improvable": 99, "just": 99, "worth_exploring": 99, "funny": 95,
+                    "meaningful": 94, "needs_me": 96, "interconnected": 84, "pleasurable": 93,
+                    "abundant": 76, "interactive": 97, "interesting": 65, "understandable": 93,
+                    "intentional": 91, "progressing": 86, "cooperative": 64, "hierarchical": 90,
+                    "changing": 36, "regenerative": 35, "harmless": 33, "stable": 39, "acceptable": 4
+                },
+                "values": {
+                    "openness_to_change": 75, "self_transcendence": 48, "self_enhancement": 83,
+                    "conservation": 1, "self_direction_thought": 99, "stimulation": 90,
+                    "benevolence_dependability": 64, "achievement": 89, "security_societal": 64,
+                    "benevolence_caring": 61, "self_direction_action": 60, "universalism_nature": 54,
+                    "universalism_tolerance": 39, "hedonism": 39, "power_dominance": 83,
+                    "universalism_concern": 13, "power_resources": 65, "security_personal": 7,
+                    "humility": 11, "face": 5, "conformity_interpersonal": 8, "tradition": 5, "conformity_rules": 1
+                }
+            },
+            "david": {
+                "name": "David",
+                "values": {
+                    "openness_to_change": 79, "self_transcendence": 57, "conservation": 17,
+                    "self_enhancement": 78, "achievement": 83, "security_personal": 76,
+                    "universalism_tolerance": 72, "universalism_concern": 72, "benevolence_dependability": 67,
+                    "self_direction_action": 66, "conformity_interpersonal": 53, "power_dominance": 53,
+                    "security_societal": 45, "benevolence_caring": 43, "power_resources": 42,
+                    "stimulation": 40, "face": 39, "universalism_nature": 32, "self_direction_thought": 31,
+                    "humility": 27, "hedonism": 24, "conformity_rules": 23, "tradition": 6
+                }
+            },
+            "celeste2": {
+                "name": "Celeste²",
+                "values": {
+                    "self_transcendence": 75, "openness_to_change": 60, "self_enhancement": 40,
+                    "conservation": 10, "self_direction_thought": 95, "achievement": 72,
+                    "universalism_concern": 85, "universalism_tolerance": 80, "stimulation": 70,
+                    "self_direction_action": 68, "benevolence_dependability": 65, "universalism_nature": 62,
+                    "benevolence_caring": 55, "humility": 50, "conformity_interpersonal": 45,
+                    "hedonism": 40, "security_personal": 35, "power_resources": 30, "face": 25,
+                    "power_dominance": 20, "security_societal": 15, "tradition": 12, "conformity_rules": 8
+                }
+            }
+        };
+
+        // Utility functions
+        function formatTraitName(name) {
+            return name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        function getVector(personData, keys, category) {
+            return keys.map(k => (personData[category] || {})[k] || 50);
+        }
+
+        function euclideanDistance(v1, v2) {
+            let sum = 0;
+            for (let i = 0; i < v1.length; i++) {
+                sum += Math.pow(v1[i] - v2[i], 2);
+            }
+            return Math.sqrt(sum);
+        }
+
+        const worldviewKeys = [
+            'good', 'enticing', 'safe', 'alive', 'abundant', 'changing', 'worth_exploring',
+            'interconnected', 'improvable', 'funny', 'interesting', 'beautiful', 'cooperative',
+            'meaningful', 'progressing', 'regenerative', 'hierarchical', 'just', 'understandable',
+            'stable', 'harmless', 'pleasurable', 'intentional', 'interactive', 'needs_me', 'acceptable'
+        ];
+
+        const valuesKeys = [
+            'openness_to_change', 'self_transcendence', 'self_enhancement', 'conservation',
+            'stimulation', 'benevolence_dependability', 'self_direction_action', 'benevolence_caring',
+            'power_resources', 'universalism_nature', 'self_direction_thought', 'hedonism',
+            'achievement', 'humility', 'universalism_tolerance', 'security_personal',
+            'universalism_concern', 'power_dominance', 'face', 'tradition', 'security_societal',
+            'conformity_rules', 'conformity_interpersonal'
+        ];
+
+        const higherOrderKeys = ['openness_to_change', 'self_transcendence', 'self_enhancement', 'conservation'];
+
+        function calculateSimilarity(p1Key, p2Key) {
+            const p1 = peopleData[p1Key];
+            const p2 = peopleData[p2Key];
+            
+            const wv1 = getVector(p1, worldviewKeys, 'worldview');
+            const wv2 = getVector(p2, worldviewKeys, 'worldview');
+            const val1 = getVector(p1, valuesKeys, 'values');
+            const val2 = getVector(p2, valuesKeys, 'values');
+            
+            const full1 = [...wv1, ...val1];
+            const full2 = [...wv2, ...val2];
+            
+            return euclideanDistance(full1, full2);
+        }
+
+        function loadData() {
+            try {
+                const input = document.getElementById('jsonInput').value;
+                peopleData = JSON.parse(input);
+                initializeApp();
+            } catch (e) {
+                alert('Invalid JSON! Please check your input.\n\nError: ' + e.message);
+            }
+        }
+
+        function loadSampleData() {
+            peopleData = sampleData;
+            document.getElementById('jsonInput').value = JSON.stringify(sampleData, null, 2);
+            initializeApp();
+        }
+
+        function initializeApp() {
+            // Show selector
+            document.getElementById('selectorSection').classList.add('active');
+            
+            // Build person buttons
+            const selector = document.getElementById('personSelector');
+            selector.innerHTML = '';
+            
+            Object.keys(peopleData).forEach(key => {
+                const btn = document.createElement('button');
+                btn.className = 'person-btn';
+                btn.innerHTML = `<span>${peopleData[key].name}</span>`;
+                btn.onclick = () => selectPerson(key);
+                selector.appendChild(btn);
+            });
+
+            // Build compare dropdown
+            const compareSelect = document.getElementById('compareSelect');
+            compareSelect.innerHTML = '<option value="">Select a person to compare...</option>';
+            Object.keys(peopleData).forEach(key => {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = peopleData[key].name;
+                compareSelect.appendChild(opt);
+            });
+
+            // Build all pairings
+            buildAllPairings();
+
+            // Select first person
+            const firstKey = Object.keys(peopleData)[0];
+            if (firstKey) selectPerson(firstKey);
+        }
+
+        function selectPerson(key) {
+            currentPerson = key;
+            
+            // Update button states
+            document.querySelectorAll('.person-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', Object.keys(peopleData)[i] === key);
+            });
+
+            // Show dashboard
+            document.getElementById('dashboard').classList.add('active');
+
+            // Update all displays
+            updateProfile();
+            updateHigherOrderValues();
+            updateSimilarityList();
+            updateExtremeTraits();
+            updateWorldviewTraits();
+            updateValuesTraits();
+            updateRadarChart();
+            updateGroupRadar();
+        }
+
+        function updateProfile() {
+            const person = peopleData[currentPerson];
+            document.getElementById('profileName').textContent = person.name;
+            
+            // Generate summary
+            const values = person.values || {};
+            const worldview = person.worldview || {};
+            
+            let summary = '';
+            if (values.stimulation > 80) summary += 'Thrill-seeker. ';
+            if (values.self_transcendence > 70) summary += 'Humanitarian. ';
+            if (values.self_enhancement > 80) summary += 'Achievement-driven. ';
+            if (values.conservation < 20) summary += 'Anti-conformist. ';
+            if (worldview.worth_exploring > 80) summary += 'Endlessly curious. ';
+            if (worldview.alive > 80) summary += 'Sees the world as alive. ';
+            if (worldview.alive < 20) summary += 'Mechanistic worldview. ';
+            
+            document.getElementById('profileSummary').textContent = summary || 'A unique personality profile.';
+        }
+
+        function updateHigherOrderValues() {
+            const container = document.getElementById('higherOrderValues');
+            const values = peopleData[currentPerson].values || {};
+            
+            container.innerHTML = higherOrderKeys.map(key => {
+                const val = values[key] || 50;
+                const isLow = val < 30;
+                return `
+                    <div class="ho-item ${isLow ? 'low' : ''}">
+                        <div class="ho-value">${val}</div>
+                        <div class="ho-label">${formatTraitName(key)}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateSimilarityList() {
+            const container = document.getElementById('similarityList');
+            const similarities = [];
+            
+            Object.keys(peopleData).forEach(key => {
+                if (key !== currentPerson) {
+                    similarities.push({
+                        key,
+                        name: peopleData[key].name,
+                        distance: calculateSimilarity(currentPerson, key)
+                    });
+                }
+            });
+            
+            similarities.sort((a, b) => a.distance - b.distance);
+            
+            const maxDist = Math.max(...similarities.map(s => s.distance));
+            
+            container.innerHTML = similarities.slice(0, 5).map((s, i) => {
+                const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+                const similarity = Math.max(0, 100 - (s.distance / maxDist) * 100);
+                return `
+                    <div class="similarity-item">
+                        <div class="similarity-rank ${rankClass}">${i + 1}</div>
+                        <div class="similarity-name">${s.name}</div>
+                        <div class="similarity-score">${s.distance.toFixed(0)} dist</div>
+                        <div class="similarity-bar">
+                            <div class="similarity-bar-fill" style="width: ${similarity}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateExtremeTraits() {
+            const person = peopleData[currentPerson];
+            const allTraits = [];
+            
+            if (person.worldview) {
+                Object.entries(person.worldview).forEach(([k, v]) => {
+                    allTraits.push({ name: k, value: v, type: 'worldview' });
+                });
+            }
+            if (person.values) {
+                Object.entries(person.values).forEach(([k, v]) => {
+                    allTraits.push({ name: k, value: v, type: 'values' });
+                });
+            }
+            
+            allTraits.sort((a, b) => b.value - a.value);
+            
+            const highest = allTraits.slice(0, 5);
+            const lowest = allTraits.slice(-5).reverse();
+            
+            document.getElementById('highestTraits').innerHTML = highest.map(t => `
+                <div class="extreme-item">
+                    <span class="name">${formatTraitName(t.name)}</span>
+                    <span class="value high">${t.value}%</span>
+                </div>
+            `).join('');
+            
+            document.getElementById('lowestTraits').innerHTML = lowest.map(t => `
+                <div class="extreme-item">
+                    <span class="name">${formatTraitName(t.name)}</span>
+                    <span class="value low">${t.value}%</span>
+                </div>
+            `).join('');
+        }
+
+        function updateWorldviewTraits() {
+            const container = document.getElementById('worldviewTraits');
+            const worldview = peopleData[currentPerson].worldview || {};
+            
+            const sorted = Object.entries(worldview).sort((a, b) => b[1] - a[1]);
+            
+            container.innerHTML = sorted.map(([key, value]) => {
+                const barClass = value >= 70 ? 'high' : value >= 30 ? 'mid' : 'low';
+                const valueClass = value < 15 ? 'outside' : '';
+                return `
+                    <div class="trait-item">
+                        <div class="trait-label">${formatTraitName(key)}</div>
+                        <div class="trait-bar-container">
+                            <div class="trait-bar ${barClass}" style="width: ${value}%">
+                                <span class="trait-value ${valueClass}">${value}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateValuesTraits() {
+            const container = document.getElementById('valuesTraits');
+            const values = peopleData[currentPerson].values || {};
+            
+            const sorted = Object.entries(values).sort((a, b) => b[1] - a[1]);
+            
+            container.innerHTML = sorted.map(([key, value]) => {
+                const barClass = value >= 70 ? 'high' : value >= 30 ? 'mid' : 'low';
+                const valueClass = value < 15 ? 'outside' : '';
+                return `
+                    <div class="trait-item">
+                        <div class="trait-label">${formatTraitName(key)}</div>
+                        <div class="trait-bar-container">
+                            <div class="trait-bar ${barClass}" style="width: ${value}%">
+                                <span class="trait-value ${valueClass}">${value}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateRadarChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            const person = peopleData[currentPerson];
+            const values = person.values || {};
+            
+            const keyValues = ['stimulation', 'achievement', 'power_dominance', 'self_transcendence',
+                              'universalism_concern', 'benevolence_caring', 'conservation', 'conformity_rules'];
+            
+            if (charts.radar) charts.radar.destroy();
+            
+            charts.radar = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: keyValues.map(formatTraitName),
+                    datasets: [{
+                        label: person.name,
+                        data: keyValues.map(k => values[k] || 50),
+                        backgroundColor: 'rgba(0, 212, 255, 0.2)',
+                        borderColor: '#00d4ff',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#00d4ff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#8888aa', backdropColor: 'transparent' },
+                            grid: { color: '#2a2a3a' },
+                            angleLines: { color: '#2a2a3a' },
+                            pointLabels: { color: '#f0f0f5', font: { size: 10 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateComparison() {
+            const compareKey = document.getElementById('compareSelect').value;
+            const content = document.getElementById('comparisonContent');
+            
+            if (!compareKey || compareKey === currentPerson) {
+                content.style.display = 'none';
+                return;
+            }
+            
+            content.style.display = 'block';
+            
+            const person1 = peopleData[currentPerson];
+            const person2 = peopleData[compareKey];
+            
+            // Radar comparison
+            const ctx = document.getElementById('comparisonRadar').getContext('2d');
+            const keyValues = ['stimulation', 'achievement', 'power_dominance', 'self_transcendence',
+                              'universalism_concern', 'benevolence_caring', 'conservation', 'conformity_rules'];
+            
+            if (charts.comparison) charts.comparison.destroy();
+            
+            charts.comparison = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: keyValues.map(formatTraitName),
+                    datasets: [
+                        {
+                            label: person1.name,
+                            data: keyValues.map(k => (person1.values || {})[k] || 50),
+                            backgroundColor: 'rgba(0, 212, 255, 0.2)',
+                            borderColor: '#00d4ff',
+                            borderWidth: 2
+                        },
+                        {
+                            label: person2.name,
+                            data: keyValues.map(k => (person2.values || {})[k] || 50),
+                            backgroundColor: 'rgba(255, 0, 170, 0.2)',
+                            borderColor: '#ff00aa',
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#8888aa', backdropColor: 'transparent' },
+                            grid: { color: '#2a2a3a' },
+                            angleLines: { color: '#2a2a3a' },
+                            pointLabels: { color: '#f0f0f5', font: { size: 10 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { 
+                            labels: { color: '#f0f0f5' }
+                        }
+                    }
+                }
+            });
+            
+            // Differences list
+            const differences = [];
+            const allKeys = [...new Set([...Object.keys(person1.values || {}), ...Object.keys(person2.values || {})])];
+            
+            allKeys.forEach(key => {
+                const v1 = (person1.values || {})[key] || 50;
+                const v2 = (person2.values || {})[key] || 50;
+                differences.push({ key, v1, v2, diff: Math.abs(v1 - v2) });
+            });
+            
+            differences.sort((a, b) => b.diff - a.diff);
+            
+            document.getElementById('differencesList').innerHTML = differences.slice(0, 8).map(d => `
+                <div class="trait-item">
+                    <div class="trait-label">${formatTraitName(d.key)}</div>
+                    <div style="display: flex; gap: 1rem; align-items: center; flex: 1;">
+                        <span style="color: #00d4ff; width: 40px;">${d.v1}</span>
+                        <div class="trait-bar-container" style="flex: 1;">
+                            <div class="trait-bar" style="width: ${d.v1}%; background: #00d4ff;"></div>
+                        </div>
+                        <div class="trait-bar-container" style="flex: 1;">
+                            <div class="trait-bar" style="width: ${d.v2}%; background: #ff00aa;"></div>
+                        </div>
+                        <span style="color: #ff00aa; width: 40px;">${d.v2}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function buildAllPairings() {
+            const container = document.getElementById('pairingsGrid');
+            const pairs = [];
+            const keys = Object.keys(peopleData);
+            
+            for (let i = 0; i < keys.length; i++) {
+                for (let j = i + 1; j < keys.length; j++) {
+                    pairs.push({
+                        p1: peopleData[keys[i]].name,
+                        p2: peopleData[keys[j]].name,
+                        distance: calculateSimilarity(keys[i], keys[j])
+                    });
+                }
+            }
+            
+            pairs.sort((a, b) => a.distance - b.distance);
+            
+            container.innerHTML = pairs.map((p, i) => `
+                <div class="pairing-item" style="opacity: ${1 - (i / pairs.length) * 0.5}">
+                    <div class="pairing-names">${p.p1} × ${p.p2}</div>
+                    <div class="pairing-distance" style="color: ${i < 3 ? '#7bed9f' : i >= pairs.length - 3 ? '#ff6b6b' : '#8888aa'}">${p.distance.toFixed(0)}</div>
+                </div>
+            `).join('');
+        }
+
+        function updateGroupRadar() {
+            const ctx = document.getElementById('groupRadar').getContext('2d');
+            const keyValues = ['stimulation', 'achievement', 'power_dominance', 'self_transcendence',
+                              'universalism_concern', 'benevolence_caring', 'conservation', 'conformity_rules'];
+            
+            const colors = [
+                { bg: 'rgba(0, 212, 255, 0.15)', border: '#00d4ff' },
+                { bg: 'rgba(255, 0, 170, 0.15)', border: '#ff00aa' },
+                { bg: 'rgba(255, 230, 109, 0.15)', border: '#ffe66d' },
+                { bg: 'rgba(123, 237, 159, 0.15)', border: '#7bed9f' },
+                { bg: 'rgba(170, 150, 218, 0.15)', border: '#aa96da' },
+                { bg: 'rgba(255, 107, 107, 0.15)', border: '#ff6b6b' },
+                { bg: 'rgba(78, 205, 196, 0.15)', border: '#4ecdc4' },
+                { bg: 'rgba(255, 159, 243, 0.15)', border: '#ff9ff3' },
+                { bg: 'rgba(255, 165, 2, 0.15)', border: '#ffa502' }
+            ];
+            
+            if (charts.group) charts.group.destroy();
+            
+            const datasets = Object.keys(peopleData).map((key, i) => {
+                const person = peopleData[key];
+                const c = colors[i % colors.length];
+                return {
+                    label: person.name,
+                    data: keyValues.map(k => (person.values || {})[k] || 50),
+                    backgroundColor: c.bg,
+                    borderColor: c.border,
+                    borderWidth: 2
+                };
+            });
+            
+            charts.group = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: keyValues.map(formatTraitName),
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#8888aa', backdropColor: 'transparent' },
+                            grid: { color: '#2a2a3a' },
+                            angleLines: { color: '#2a2a3a' },
+                            pointLabels: { color: '#f0f0f5', font: { size: 11 } }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#f0f0f5', padding: 15, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Tab switching
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        // Trigger animations when visible
+        document.querySelectorAll('.animate-in').forEach(el => {
+            el.style.opacity = '1';
+        });
+    </script>
+</body>
+</html>

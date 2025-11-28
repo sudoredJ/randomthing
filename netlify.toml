@@ -1,0 +1,8 @@
+[build]
+  # No build command needed - this is a static HTML app
+  publish = "."
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

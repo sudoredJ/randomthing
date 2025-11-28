@@ -1,0 +1,23 @@
+# OS files
+.DS_Store
+Thumbs.db
+*.Identifier
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Dependencies (if you add any build process later)
+node_modules/
+.cache/
+
+# Build outputs
+dist/
+build/
+.netlify/
